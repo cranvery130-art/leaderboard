@@ -170,9 +170,10 @@ function summarizeMerge({ addedIds, updated, unchanged }) {
 function groupByRank(sortedRows) {
   const groups = [];
   let prevScore = null;
-  sortedRows.forEach((row, idx) => {
+  sortedRows.forEach((row) => {
     if (prevScore === null || row.total !== prevScore) {
-      groups.push({ rank: idx + 1, total: row.total, rows: [row] });
+      // 동점은 공동 순위이고 다음 순위는 건너뛰지 않아요(공동 1위 3명 다음은 2위).
+      groups.push({ rank: groups.length + 1, total: row.total, rows: [row] });
       prevScore = row.total;
     } else {
       groups[groups.length - 1].rows.push(row);
@@ -1178,8 +1179,8 @@ function Dashboard({ workspaceCode, onLeaveWorkspace, role, myName, deviceId, on
                 icon: Trophy,
                 title: "리더보드",
                 points: [
-                  "경기마다 팀이 바뀌어도 학생 한 명씩 받은 승점을 모두 더해 개인 순위로 보여줘요. 동점자는 공동 순위로 처리돼요.",
-                  "맨 위에는 시상식 장면이 나와요. 경기장 천장에서 3위·2위·1위 순서로 태극기가 내려와 걸리고, 그 아래에 순위·이름·승점이 나타나요. 1·2·3위가 바뀌면 장면이 처음부터 다시 나와요(공동 순위면 이름이 함께 보여요).",
+                  "경기마다 팀이 바뀌어도 학생 한 명씩 받은 승점을 모두 더해 개인 순위로 보여줘요. 동점자는 공동 순위가 되고, 다음 순위는 건너뛰지 않아요(공동 1위가 3명이면 다음은 2위).",
+                  "맨 위에는 시상식 장면이 나와요. 경기장 천장에서 3위·2위·1위 순서로 태극기가 내려와 걸리고, 그 아래에 순위·이름·승점이 나타나고, 빈 여백에는 '땀방울이 만든 기적, 대한민국 1·2·3위 석권으로 빛나다' 붓글씨 문구가 써져요. 1·2·3위가 바뀌면 장면이 처음부터 다시 나와요(공동 순위면 '공동 1위'처럼 표시하고 이름이 함께 보여요).",
                   "아래 전체 순위표에서 이름 옆 작은 칸들은 경기별 결과(승/무/패/부정행위)를 색으로 나타내요.",
                   "휴대폰·컴퓨터에서 '움직임 줄이기'를 켜 두면 움직임 없이 마지막 장면만 보여요.",
                   "이 탭만 화면에 띄우면 그대로 빔프로젝터·전광판으로 쓸 수 있어요.",

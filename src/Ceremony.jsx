@@ -3,7 +3,7 @@
 //   경기장 로고가 안 보이게 가운데 전광판을 지우고 크게 흐린 뒤 푸른 톤으로 보정했어요.
 // 태극기: 국기 규격 도안(공공 영역)에 천 주름·접힌 자국·천 결을 입혀 만든 이미지예요(public/ceremony/flag-*.webp).
 // 모든 이미지는 사이트 안에 있어 외부 요청이 없어요.
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const TIER = {
   1: { color: "#D4AF37", soft: "#F3DA8E" },
@@ -39,6 +39,7 @@ function names(g, max) {
 
 /**
  * podium: [{ rank, total, rows: [{ id, label }], place: 1|2|3 }] — place는 시상 자리(1=가운데)
+ *   rank는 건너뛰지 않는 순위(공동 1위 다음은 2위)이고, 여러 명이면 '공동'을 붙여요.
  * variant: "stage"(리더보드 탭) | "projector"(빔프로젝터 고정 화면, 더 크게)
  */
 export default function CeremonyHero(props) {
@@ -49,11 +50,12 @@ export default function CeremonyHero(props) {
 
 function CeremonyScene({ podium, variant = "stage" }) {
   const camRef = useRef(null);
+  const secRef = useRef(null);
   useParallax(camRef, 0.3);
   const order = [2, 1, 3].map((p) => podium.find((g) => g.place === p)).filter(Boolean);
 
   return (
-    <section className={`cer cer-${variant}`} aria-label="1·2·3위 시상식">
+    <section ref={secRef} className={`cer cer-${variant}`} aria-label="1·2·3위 시상식">
       <style>{CEREMONY_CSS}</style>
       <div className="cer-cam" ref={camRef} aria-hidden="true">
         <div className="cer-cam-move">
@@ -95,6 +97,7 @@ function CeremonyScene({ podium, variant = "stage" }) {
             <div key={g.place} className={`cer-plate cer-plate-${g.place}`}>
               <span className="cer-bar" style={{ background: t.color }} />
               <div className="cer-rank" style={{ color: t.soft }}>
+                {g.rows.length > 1 && <span className="cer-rank-tie">공동</span>}
                 <span className="cer-rank-num">{g.rank}</span>
                 <span className="cer-rank-unit">위</span>
               </div>
@@ -110,8 +113,98 @@ function CeremonyScene({ podium, variant = "stage" }) {
           );
         })}
       </div>
+      <Motto secRef={secRef} />
       <div className="cer-grain" aria-hidden="true" />
     </section>
+  );
+}
+
+// 깃발과 이름표 사이 빈 여백에 붓글씨 문구를 살짝 기울여 써요. 깃발·순위·이름을 가리지 않게,
+// 화면마다 실제 깃발 아래 끝과 이름표 위 끝을 재서 그 사이에만 맞춰 넣어요.
+const MOTTO_L1 = "땀방울이 만든 기적,";
+const MOTTO_L2A = "대한민국 ";
+const MOTTO_GOLD = "1·2·3위";
+const MOTTO_L2B = "석권으로 빛나다";
+const MOTTO_TEXT = MOTTO_L1 + MOTTO_L2A + MOTTO_GOLD + MOTTO_L2B;
+// 나눔손글씨 붓(Google Fonts, SIL OFL, 무료). 문구에 쓰인 글자만 받아요.
+const MOTTO_FAMILY = "Nanum Brush Script";
+const MOTTO_FONT_URL = "https://fonts.googleapis.com/css2?family=Nanum+Brush+Script&display=swap&text=" + encodeURIComponent(MOTTO_TEXT + " ");
+
+function Motto({ secRef }) {
+  const [box, setBox] = useState(null);
+  const wrapRef = useRef(null);
+
+  // 깃발 아래 끝 ~ 이름표 위 끝 사이(여백)를 재요. 깃발은 내려오는 중에도 자리(레이아웃)는 그대로라 처음부터 정확해요.
+  useEffect(() => {
+    const sec = secRef.current;
+    if (!sec) return;
+    let alive = true;
+    const measure = () => {
+      if (!alive) return;
+      const sr = sec.getBoundingClientRect();
+      const hangs = [...sec.querySelectorAll(".cer-hang")].map((e) => e.getBoundingClientRect());
+      const plates = [...sec.querySelectorAll(".cer-plate")].map((e) => e.getBoundingClientRect());
+      if (!hangs.length || !plates.length) return;
+      const top = Math.max(...hangs.map((r) => r.bottom)) - sr.top + 10;
+      const bottom = Math.min(...plates.map((r) => r.top)) - sr.top - 10;
+      const pad = Math.max(16, sr.width * 0.04);
+      const width = Math.min(sr.width - pad * 2, 1100);
+      const height = Math.max(0, bottom - top);
+      // 아주 납작한 여백은 한 줄, 휴대폰처럼 좁으면 세 줄, 그 밖에는 두 줄로 써요.
+      const lines = width / Math.max(height, 1) > 10 ? 1 : width < 600 ? 3 : 2;
+      setBox({ top, height, left: (sr.width - width) / 2, width, lines });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(sec);
+    // 글꼴이 늦게 도착하면 글자 폭이 달라지니 도착한 뒤 다시 맞춰요.
+    const fonts = document.fonts;
+    if (fonts) {
+      fonts.load(`40px "${MOTTO_FAMILY}"`, MOTTO_TEXT).then(measure, () => {});
+      fonts.addEventListener && fonts.addEventListener("loadingdone", measure);
+    }
+    return () => { alive = false; ro.disconnect(); if (fonts && fonts.removeEventListener) fonts.removeEventListener("loadingdone", measure); };
+  }, [secRef]);
+
+  // 글자 크기: 100px로 재 본 뒤 여백에 꼭 맞게 줄여요(기울인 만큼 늘어나는 높이도 셈해요).
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current;
+    const el = wrap && wrap.querySelector(".cer-motto-in");
+    if (!el || !box) return;
+    el.style.fontSize = "100px";
+    const w = el.scrollWidth;
+    const h = el.scrollHeight + w * 0.065;
+    const k = Math.min(box.width / Math.max(w, 1), box.height / Math.max(h, 1));
+    const size = Math.min(84, Math.floor(100 * k * 0.96));
+    el.style.fontSize = size + "px";
+    wrap.style.visibility = size < 14 ? "hidden" : "visible";
+  }, [box]);
+
+  const link = <link rel="stylesheet" href={MOTTO_FONT_URL} />;
+  if (!box) return link;
+  const gold = <span className="cer-motto-gold">{MOTTO_GOLD}</span>;
+  return (
+    <>
+      {link}
+      <div ref={wrapRef} className="cer-motto" style={{ left: box.left, top: box.top, width: box.width, height: box.height }}>
+        <div className="cer-motto-in" style={{ fontFamily: `"${MOTTO_FAMILY}", "IBM Plex Sans KR", sans-serif` }}>
+          {box.lines === 1 ? (
+            <span className="cer-motto-line cer-motto-l1">{MOTTO_L1} {MOTTO_L2A}{gold} {MOTTO_L2B}</span>
+          ) : box.lines === 3 ? (
+            <>
+              <span className="cer-motto-line cer-motto-l1">{MOTTO_L1}</span>
+              <span className="cer-motto-line cer-motto-l2 cer-motto-l2a">{MOTTO_L2A}{gold}</span>
+              <span className="cer-motto-line cer-motto-l2 cer-motto-l2b">{MOTTO_L2B}</span>
+            </>
+          ) : (
+            <>
+              <span className="cer-motto-line cer-motto-l1">{MOTTO_L1}</span>
+              <span className="cer-motto-line cer-motto-l2">{MOTTO_L2A}{gold} {MOTTO_L2B}</span>
+            </>
+          )}
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -179,12 +272,24 @@ const CEREMONY_CSS = `
 .cer-rank-num { font-family: 'Archivo', 'IBM Plex Sans KR', sans-serif; font-weight: 800; font-size: clamp(26px, 7vw, 40px); letter-spacing: -0.02em; }
 .cer-plate-1 .cer-rank-num { font-size: clamp(32px, 8.6vw, 52px); }
 .cer-rank-unit { font-size: 13px; font-weight: 600; opacity: 0.9; }
+.cer-rank-tie { font-size: 13px; font-weight: 700; margin-right: 3px; opacity: 0.95; }
 .cer-names { display: flex; flex-direction: column; margin-top: 6px; min-width: 0; }
 .cer-name { font-weight: 700; font-size: clamp(13px, 3.6vw, 17px); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cer-plate-1 .cer-name { font-size: clamp(15px, 4.2vw, 20px); }
 .cer-more { font-size: 12px; opacity: 0.75; margin-top: 1px; }
 .cer-score { margin-top: 4px; font-size: clamp(15px, 4vw, 20px); font-weight: 700; color: rgba(255,255,255,0.92); }
 .cer-score-unit { font-size: 12px; font-weight: 500; margin-left: 2px; opacity: 0.75; }
+
+/* 붓글씨 문구: 깃발과 이름표 사이 여백(위치·크기는 화면마다 재서 맞춰요), 살짝 기울여 엇갈리게 써요 */
+.cer-motto { position: absolute; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 0; }
+.cer-motto-in { display: flex; flex-direction: column; align-items: stretch; transform: rotate(-3.5deg); line-height: 1.02; white-space: nowrap; font-weight: 400; color: #F7F3EA; text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
+.cer-motto-line { display: block; animation: cerInk 1.1s cubic-bezier(0.3,0.7,0.3,1) 3.6s both; }
+.cer-motto-l1 { font-size: 0.78em; align-self: flex-start; }
+.cer-motto-l2 { align-self: flex-end; margin-left: 0.6em; animation-delay: 4.2s; }
+.cer-motto-l2a { align-self: center; margin-left: 0; }
+.cer-motto-l2b { animation-delay: 4.7s; }
+.cer-motto-gold { color: #F3DA8E; font-size: 1.18em; }
+@keyframes cerInk { from { clip-path: inset(-10% 100% -10% -2%); opacity: 0.4; } to { clip-path: inset(-10% -4% -10% -2%); opacity: 1; } }
 
 @media (min-width: 768px) {
   .cer-stage { height: clamp(560px, 80vh, 680px); }
@@ -193,6 +298,7 @@ const CEREMONY_CSS = `
   .cer-projector .cer-plate { height: 210px; }
   .cer-projector .cer-rank-num { font-size: 56px; }
   .cer-projector .cer-plate-1 .cer-rank-num { font-size: 72px; }
+  .cer-projector .cer-rank-tie, .cer-projector .cer-rank-unit { font-size: 18px; }
   .cer-projector .cer-name { font-size: 22px; }
   .cer-projector .cer-plate-1 .cer-name { font-size: 28px; }
   .cer-projector .cer-score { font-size: 26px; }
@@ -202,7 +308,7 @@ const CEREMONY_CSS = `
   .cer-plate { height: 168px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cer-cam-move, .cer-rail, .cer-drop, .cer-sway, .cer-plate { animation: none !important; }
+  .cer-cam-move, .cer-rail, .cer-drop, .cer-sway, .cer-plate, .cer-motto-line { animation: none !important; }
   .cer-cam-move { transform: scale(1.04); }
 }
 `;
