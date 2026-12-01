@@ -1,16 +1,32 @@
 import {
   doc,
-  getDoc,
-  getDocs,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  onSnapshot,
+  getDoc as fsGetDoc,
+  getDocs as fsGetDocs,
+  setDoc as fsSetDoc,
+  updateDoc as fsUpdateDoc,
+  deleteDoc as fsDeleteDoc,
+  onSnapshot as fsOnSnapshot,
   collection,
-  writeBatch,
+  writeBatch as fsWriteBatch,
   serverTimestamp,
 } from "firebase/firestore";
 import { db, ensureSignedIn } from "./firebase";
+import { noteQuota } from "./quotaNotice";
+
+// 서버 하루 무료 사용량이 다 차면(resource-exhausted) 안내 카드를 띄우고, 오류는 원래대로 넘겨요.
+const watch = (p) => p.catch((e) => { noteQuota(e); throw e; });
+const getDoc = (...a) => watch(fsGetDoc(...a));
+const getDocs = (...a) => watch(fsGetDocs(...a));
+const setDoc = (...a) => watch(fsSetDoc(...a));
+const updateDoc = (...a) => watch(fsUpdateDoc(...a));
+const deleteDoc = (...a) => watch(fsDeleteDoc(...a));
+const onSnapshot = (ref, next, error) => fsOnSnapshot(ref, next, (e) => { noteQuota(e); if (error) error(e); });
+function writeBatch(database) {
+  const b = fsWriteBatch(database);
+  const commit = b.commit.bind(b);
+  b.commit = () => watch(commit());
+  return b;
+}
 
 // ───────────────────────────────────────────────────────────────
 // 보안 구조(firestore.rules와 짝)

@@ -4026,6 +4026,7 @@ function WorkspaceGate({ lastCode, onFounderLogin, onCreateCode, onRequestAccess
 
           <div className="mt-6 pt-4 text-xs flex flex-col gap-1.5" style={{ borderTop: "1px solid var(--line)", color: "var(--ink-2)" }}>
             <p>동료 선생님과 함께 관리하려면, 코드와 조회 비밀번호를 안내해 "접근 신청"으로 들어오게 하세요. 명단·기록 수정까지 맡기려면 신청 시 "수정 권한도 필요해요"에 체크하도록 안내하면, 개설자가 승인한 뒤 함께 입력할 수 있어요.</p>
+            <p>사용하는 분이 많아 서버의 하루 사용량이 다 차면 '잠시 쉬어 가는 중이에요' 카드가 뜨고 다시 열리는 시각(보통 한국 시간 오후 5시쯤)을 알려 줘요. 그동안 끝난 경기 결과는 적어 두었다가 다시 열리면 넣어 주세요.</p>
             <p>학생 이름은 서버가 아닌 각 기기에만 저장돼요. 여러 기기를 쓴다면 설정 탭의 "이름표 내보내기/가져오기"로 이름을 옮길 수 있어요.</p>
             <p>받는 정보·저장하는 곳·지우는 법은 <a href="https://yangssaem.vercel.app/privacy/#score" target="_blank" rel="noopener noreferrer" className="underline">개인정보 안내</a>에 정리돼 있어요.</p>
             <p>보안 방식이 바뀌어서 예전에 들어와 있던 동료 선생님은 한 번 더 접근 신청을 해 주세요. 개설자는 처음 로그인할 때 자동으로 옮겨져요.</p>
