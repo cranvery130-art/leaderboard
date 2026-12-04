@@ -4031,6 +4031,10 @@ function WorkspaceGate({ lastCode, onFounderLogin, onCreateCode, onRequestAccess
             <p>받는 정보·저장하는 곳·지우는 법은 <a href="https://yangssaem.com/privacy/#score" target="_blank" rel="noopener noreferrer" className="underline">개인정보 안내</a>에 정리돼 있어요.</p>
             <p>보안 방식이 바뀌어서 예전에 들어와 있던 동료 선생님은 한 번 더 접근 신청을 해 주세요. 개설자는 처음 로그인할 때 자동으로 옮겨져요.</p>
           </div>
+          {/* 저작 시점 기록: 첫 커밋 2026-09-29 15:19 KST · 첫 Vercel 운영 배포(scoreleaderboard2) 같은 날 15:33 KST. 홈페이지 앱 목록과 같은 값 */}
+          <p className="mt-4 pt-3 text-[11.5px] leading-relaxed tabular-nums" style={{ borderTop: "1px dashed var(--line)", color: "var(--ink-2)", wordBreak: "keep-all" }}>
+            © 2026 양쌤 · <span className="whitespace-nowrap">최초 제작 <time dateTime="2026-09-29">2026.09.29</time></span> · <span className="whitespace-nowrap">최초 게시 <time dateTime="2026-09-29">2026.09.29</time></span>
+          </p>
         </InfoModal>
       )}
     </div>
